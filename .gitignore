@@ -1,0 +1,17 @@
+# Large dataset — kept locally, not tracked (see README for how to obtain it)
+data/fraud_detection.csv
+data/*.csv
+
+# Azure deploy / model-download scratch
+_registered/
+_joboutputs/
+
+# Python
+__pycache__/
+*.pyc
+
+# Logs and local build artifacts
+*.log
+
+# macOS Notebook app scratch data
+.notebook/

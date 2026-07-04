@@ -1,0 +1,31 @@
+# Azure ML command job — trains the fraud-detection pipeline on the
+# registered data asset and logs verified metrics via MLflow.
+#
+# Submit from the infra/ directory:
+#   az ml job create -f train_job.yml -g <rg> -w <workspace>
+#
+# `code: ../src` uploads train.py + features.py together so the job's
+# `import features` resolves. `azureml:fraud_detection_csv:1` is the data
+# asset registered in deploy_commands.sh. Update the compute name if you
+# named the cluster differently.
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+
+code: ../src
+command: >-
+  python train.py
+  --data ${{inputs.data}}
+  --model_output ${{outputs.model_dir}}
+  --cv_folds 5
+inputs:
+  data:
+    type: uri_file
+    path: azureml:fraud_detection_csv:1
+outputs:
+  model_dir:
+    type: uri_folder
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu20.04:latest
+  conda_file: conda_env.yml
+compute: azureml:cpu-cluster
+display_name: fraud-detection-logreg-train
+experiment_name: fraud-detection
