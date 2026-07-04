@@ -1,9 +1,3 @@
----
-noteId: "dfe56c30764d11f1af701b9e7bbbcb28"
-tags: []
-
----
-
 # fraud-detection-app
 
 A fraud-detection ML pipeline trained on the PaySim synthetic transaction
