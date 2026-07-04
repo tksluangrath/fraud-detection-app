@@ -5,11 +5,11 @@ dataset (6.36M transactions), deployed to Azure ML for training/registry and
 Azure Container Apps for live serving.
 
 Originally built from Statistical Learning coursework; this repo takes it from
-a local model + Streamlit demo to a cloud-deployed HTTPS scoring API.
+a local model and Streamlit demo to a cloud-deployed HTTPS scoring API.
 
 ## Model
 
-An scikit-learn `Pipeline`:
+A scikit-learn `Pipeline`:
 
 ```
 ColumnTransformer(
@@ -18,13 +18,14 @@ ColumnTransformer(
 ) -> LogisticRegression(class_weight='balanced', max_iter=1000)
 ```
 
-- **Target:** `isFraud`
-- **Class imbalance** (fraud rate 0.13%) handled via `class_weight='balanced'`.
+The target is `isFraud`. Fraud is only 0.13% of rows, so the pipeline leans on
+`class_weight='balanced'` to handle the imbalance.
 
 ## Verified metrics
 
-Measured on all 6,362,620 rows — identical from the local run and the Azure ML
-job (deterministic, `random_state=42`), logged via MLflow in the training job:
+Measured on all 6,362,620 rows. The local run and the Azure ML job produce
+identical numbers (deterministic, `random_state=42`), logged via MLflow in the
+training job:
 
 | Metric | Value |
 |---|---|
@@ -34,14 +35,14 @@ job (deterministic, `random_state=42`), logged via MLflow in the training job:
 | Held-out test precision | **0.022** |
 | Test confusion matrix | TP 1,550 · FN 93 · FP 68,501 · TN 1,202,380 |
 
-**Honest read of these numbers.** Recall (~94%) matches the original pipeline's
-~95% target, and ROC-AUC 0.990 shows the model *ranks* fraud very well. But at
-the default 0.5 threshold, **precision is only 2.2%** — to catch ~1,550 frauds it
-raises ~68,500 false positives. That is the expected consequence of
-`class_weight='balanced'` on a 0.13%-fraud dataset. A production deployment would
-tune the decision threshold (or use the returned probability for analyst triage /
-ranking) rather than hard-blocking at 0.5. The `/predict` endpoint returns the raw
-`fraud_probability` precisely so this tradeoff is visible to the caller.
+Recall near 94% matches the original pipeline's ~95% target, and an ROC-AUC of
+0.990 means the model ranks fraud well. Precision is the catch. At the default
+0.5 threshold it is only 2.2%, so catching about 1,550 frauds also flags about
+68,500 legitimate transactions. That is the expected price of
+`class_weight='balanced'` on a dataset that is 0.13% fraud. In production you
+would tune the threshold, or use the returned probability for ranking and
+analyst triage, rather than hard-blocking at 0.5. That is why `/predict` returns
+the raw `fraud_probability`: the tradeoff stays visible to the caller.
 
 ## Live deployment
 
@@ -62,7 +63,7 @@ curl -X POST https://fraud-scoring-api.thankfulsand-5a167f38.eastus.azurecontain
 ```
 
 > The endpoint is public and unauthenticated (fine for a demo). For production
-> you'd add authentication + rate limiting.
+> you'd add authentication and rate limiting.
 
 ## Architecture
 
@@ -109,16 +110,13 @@ fraud-detection-app/
 sklearn pipeline; both `train.py` and `score.py` import it, so training
 and serving cannot drift apart.
 
-### Runs locally vs. requires Azure
+Most of it runs locally as well as on Azure. `src/train.py` trains from a local
+CSV or as the Azure ML job on the same code, and `src/score.py` serves from
+local Docker or from Container Apps. Only `infra/deploy_commands.sh` is
+Azure-only, since it provisions the workspace, compute, registry, and Container
+App.
 
-| Component | Where it runs |
-|---|---|
-| `src/train.py` (training + metrics) | **Local** (`--data data/fraud_detection.csv`) *or* **Azure ML** (`infra/train_job.yml`) — same code |
-| `src/score.py` + `infra/Dockerfile` (API) | **Local** Docker *or* **Azure** Container Apps |
-| `infra/deploy_commands.sh` | **Azure** (workspace, compute, ACR, Container Apps) |
-| `notebooks/analysis_model.ipynb` | **Local** |
-
-The 6.36M-row `data/fraud_detection.csv` is **not committed** (gitignored to keep
+The 6.36M-row `data/fraud_detection.csv` is not committed (gitignored to keep
 the repo lean). Drop the PaySim CSV there before local training; the Azure path
 uses the registered data asset `fraud_detection_csv:1`.
 
@@ -142,26 +140,28 @@ bash infra/deploy_commands.sh
 
 ## Deviations from the original plan
 
-- **Model class:** the original pipeline was **LogisticRegression** (not XGBoost/
-  RandomForest as the build brief guessed). Reproduced faithfully.
-- **Target column** is `isFraud` (brief said `is_fraud`).
-- **Dropped features:** the original pipeline carried two engineered columns
-  (`balanceDiffOrig`, `balanceDiffDest`) that its `ColumnTransformer` never fed to
-  the classifier. They were removed, so `/predict` needs only the 6 real inputs.
-  Predictions are unaffected (those columns never influenced the model).
-- **Subscription:** deployed on an **Azure Free Trial** ($200 credit, spending
-  limit ON) rather than Azure for Students — that was the eligible subscription
-  available. Spending limit ON means it cannot incur charges beyond the credit.
-- **ACR build:** built the image locally for linux/amd64 and pushed, because
-  server-side `az acr build` (ACR Tasks) is blocked on Free Trial subscriptions.
+A few things came out differently from the original build brief. The model is
+plain `LogisticRegression`, not the XGBoost or RandomForest the brief guessed,
+and it is reproduced as-is. The target column is `isFraud`, not `is_fraud`. The
+original pipeline also carried two engineered columns, `balanceDiffOrig` and
+`balanceDiffDest`, that its `ColumnTransformer` is never fed to the classifier, so
+I dropped them; `/predict` now takes only the six real inputs and the
+predictions are unaffected.
+
+The rest comes down to the subscription. This runs on an Azure Free Trial ($200
+credit, spending limit on) rather than Azure for Students, which was the
+subscription available to me; with the spending limit on it cannot run up
+charges beyond the credit. And since server-side `az acr build` (ACR Tasks) is
+blocked on Free Trial, I built the image locally for linux/amd64 and pushed it.
 
 ## Cost
 
-Exact spend isn't queryable via the consumption API on Free Trial offers. By SKU,
-spend to date is **< $1** (a few minutes of DS2_v2 training compute); ongoing idle
-cost is dominated by **ACR Basic (~$5/mo)** plus negligible storage / log
-analytics — ML compute and the Container App both **scale to zero**. Check exact
-remaining credit in the Azure portal → *Subscriptions → Cost Management*.
+The consumption API does not return exact spend on Free Trial offers, so this is
+by SKU. Spend to date is under $1, a few minutes of DS2_v2 training compute.
+Idle cost is basically just ACR Basic at about $5/mo, plus negligible storage
+and log analytics, since the ML compute and the Container App both scale to
+zero. For the exact remaining credit, check the Azure portal under
+*Subscriptions → Cost Management*.
 ```bash
 # tear everything down when done:
 az group delete -n fraud-detection-rg --yes --no-wait
