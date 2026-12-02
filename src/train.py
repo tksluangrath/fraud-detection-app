@@ -1,12 +1,7 @@
-"""Train the fraud-detection model and log verified metrics.
+"""Train the fraud model and save model.pkl and metrics.json.
 
-Runs identically locally and as an Azure ML command job (see
-infra/train_job.yml). Metrics (recall / precision / f1 / roc_auc + k-fold
-stratified CV recall) are logged to MLflow when available and always printed,
-so the numbers are measured, never assumed.
-
-The pipeline itself lives in features.build_pipeline() — the same code the
-serving path imports — so training and serving cannot diverge.
+Runs the same way locally and as the Azure ML job in infra/train_job.yml.
+Metrics are always printed, and logged to MLflow when it is installed.
 """
 
 import argparse
