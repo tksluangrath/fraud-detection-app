@@ -144,7 +144,7 @@ A few things came out differently from the original build brief. The model is
 plain `LogisticRegression`, not the XGBoost or RandomForest the brief guessed,
 and it is reproduced as-is. The target column is `isFraud`, not `is_fraud`. The
 original pipeline also carried two engineered columns, `balanceDiffOrig` and
-`balanceDiffDest`, that its `ColumnTransformer` is never fed to the classifier, so
+`balanceDiffDest`, that its `ColumnTransformer` never fed to the classifier, so
 I dropped them; `/predict` now takes only the six real inputs and the
 predictions are unaffected.
 
