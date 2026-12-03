@@ -17,6 +17,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/score.py ./
 COPY models/ ./models/
 
+RUN useradd --system app
+USER app
+
 EXPOSE 8000
 
 # Bind to $PORT so the same image works locally and on Container Apps.
