@@ -14,10 +14,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Serving code (score.py imports features.py; both sit at /app so `import
-# features` resolves).
-COPY src/features.py src/score.py ./
+COPY src/score.py ./
 COPY models/ ./models/
+
+RUN useradd --system app
+USER app
 
 EXPOSE 8000
 

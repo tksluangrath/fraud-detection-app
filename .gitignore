@@ -15,3 +15,5 @@ __pycache__/
 
 # macOS Notebook app scratch data
 .notebook/
+
+.venv/

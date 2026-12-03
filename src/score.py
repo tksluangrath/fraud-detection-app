@@ -1,31 +1,28 @@
-"""FastAPI scoring service for the fraud-detection pipeline.
+"""FastAPI scoring service: GET /health and POST /predict.
 
-Loads the model referenced by features.MODEL_PATH (MODEL_PATH env var; the
-container sets it to /app/models/model.pkl) and exposes:
-    GET  /health   -> {"status": "ok", "model_loaded": true}
-    POST /predict  -> label + fraud probability for one transaction
-
-Preprocessing lives in the loaded sklearn Pipeline, so the request body
-carries only the six raw fields the model consumes.
+The saved pipeline does its own preprocessing, so a request only needs the six raw fields.
 """
 
 import os
+from functools import cache
 
 import joblib
+import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from features import MODEL_PATH, predict_one, row_from_fields
+# The container sets MODEL_PATH=/app/models/model.pkl. Default is the repo's models/model.pkl.
+MODEL_PATH = os.environ.get(
+    "MODEL_PATH",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models", "model.pkl"),
+)
 
 app = FastAPI(title="Fraud Detection Scoring API", version="1.0.0")
-_model = None
 
 
+@cache
 def get_model():
-    global _model
-    if _model is None:
-        _model = joblib.load(MODEL_PATH)
-    return _model
+    return joblib.load(MODEL_PATH)
 
 
 class Transaction(BaseModel):
@@ -45,11 +42,8 @@ def health():
 
 @app.post("/predict")
 def predict(tx: Transaction):
-    row = row_from_fields(
-        tx.type, tx.amount, tx.oldbalanceOrg, tx.newbalanceOrig,
-        tx.oldbalanceDest, tx.newbalanceDest,
-    )
-    pred, proba = predict_one(get_model(), row)
+    proba = float(get_model().predict_proba(pd.DataFrame([tx.model_dump()]))[0, 1])
+    pred = int(proba >= 0.5)
     return {
         "prediction": pred,
         "label": "Fraudulent" if pred == 1 else "Legitimate",
