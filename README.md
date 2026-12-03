@@ -30,7 +30,7 @@ What this means:
 
 - The model catches about 94% of fraud and ranks fraud well (ROC-AUC 0.99).
 - Precision is low. At the default 0.5 cutoff, catching 1,550 frauds also flags about 68,500 normal transactions.
-- In real use you would raise the cutoff or use the probability to rank cases for review. That is why `/predict` returns `fraud_probability`.
+- In practice you would raise the cutoff or use the probability to rank cases for review. That is why `/predict` returns `fraud_probability`.
 
 The full numbers are in `models/metrics.json`.
 
@@ -59,7 +59,7 @@ models/
 pip install -r requirements.txt
 ```
 
-The dataset is not in the repo. Download [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1) and save it as `data/fraud_detection.csv`.
+The dataset is not in the repo. Download [PaySim](https://www.kaggle.com/datasets/ealaxi/paysim1). The download is one file, `PS_20174392719_1491204439457_log.csv`. Rename it to `data/fraud_detection.csv`.
 
 ## Train
 
