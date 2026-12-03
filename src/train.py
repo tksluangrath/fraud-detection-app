@@ -23,6 +23,12 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test
 
 from features import FEATURES, TARGET, build_pipeline
 
+try:
+    import mlflow
+    import mlflow.sklearn
+except Exception:  # mlflow is optional
+    mlflow = None
+
 
 def resolve_csv(path: str) -> str:
     if os.path.isdir(path):
@@ -41,12 +47,6 @@ def main() -> None:
     ap.add_argument("--test_size", type=float, default=0.2)
     ap.add_argument("--random_state", type=int, default=42)
     args = ap.parse_args()
-
-    try:
-        import mlflow  # noqa: F401
-        mlflow_on = True
-    except Exception:
-        mlflow_on = False
 
     csv = resolve_csv(args.data)
     print(f"[data] loading {csv}", flush=True)
@@ -79,7 +79,7 @@ def main() -> None:
         "test_roc_auc": float(roc_auc_score(y_te, proba)),
         "cv_recall_mean": float(cv_recall.mean()),
         "cv_recall_std": float(cv_recall.std()),
-        "cv_folds": int(args.cv_folds),
+        "cv_folds": args.cv_folds,
         "n_rows": int(len(df)),
         "fraud_rate": float(df[TARGET].mean()),
     }
@@ -88,8 +88,7 @@ def main() -> None:
 
     print("[metrics] " + json.dumps(metrics, indent=2), flush=True)
 
-    if mlflow_on:
-        import mlflow
+    if mlflow:
         for k, v in metrics.items():
             try:
                 mlflow.log_metric(k, v)
@@ -103,8 +102,7 @@ def main() -> None:
         json.dump(metrics, f, indent=2)
     print(f"[save] wrote {out}", flush=True)
 
-    if mlflow_on:
-        import mlflow.sklearn
+    if mlflow:
         try:
             mlflow.sklearn.log_model(pipe, artifact_path="model")
         except Exception as e:
